@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>图片筛选工具</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #0f766e;
+      --accent-strong: #115e59;
+      --border: #d1d5db;
+      --danger: #b91c1c;
+      --card: #f9fafb;
+      --card-selected: #ccfbf1;
+      --shadow: 0 8px 20px rgba(15, 118, 110, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 5% 10%, #d1fae5 0, transparent 35%),
+        radial-gradient(circle at 95% 90%, #bfdbfe 0, transparent 30%),
+        var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .page {
+      max-width: 1240px;
+      margin: 24px auto;
+      padding: 0 16px 32px;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #0f766e, #0e7490);
+      color: #ecfeff;
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .title {
+      font-size: 24px;
+      font-weight: 700;
+      margin: 0 0 6px;
+    }
+
+    .desc {
+      margin: 0;
+      font-size: 14px;
+      opacity: 0.95;
+    }
+
+    .toolbar {
+      margin-top: 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .input {
+      height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0 10px;
+      font-size: 14px;
+      color: var(--text);
+      background: #fff;
+    }
+
+    .input:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.2);
+      border-color: var(--accent);
+    }
+
+    .input-name {
+      min-width: 220px;
+      flex: 1;
+    }
+
+    .input-size {
+      width: 130px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent-strong);
+      border-color: var(--accent-strong);
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: #fff;
+      color: var(--accent);
+    }
+
+    .btn-danger {
+      border-color: var(--danger);
+      background: var(--danger);
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .status strong {
+      color: var(--text);
+    }
+
+    .grid-wrap {
+      position: relative;
+      margin-top: 14px;
+      min-height: 520px;
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px dashed #9ca3af;
+      border-radius: 12px;
+      padding: 10px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 10px;
+    }
+
+    .card {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card);
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    .card.selected {
+      background: var(--card-selected);
+      border-color: #0d9488;
+      box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.25);
+    }
+
+    .thumb {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      display: block;
+      background: #e5e7eb;
+    }
+
+    .meta {
+      font-size: 12px;
+      color: #374151;
+      padding: 8px;
+      word-break: break-all;
+      min-height: 52px;
+    }
+
+    .selection-box {
+      position: absolute;
+      border: 2px solid #0f766e;
+      background: rgba(20, 184, 166, 0.2);
+      pointer-events: none;
+      display: none;
+      z-index: 30;
+    }
+
+    .hint {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 780px) {
+      .title {
+        font-size: 21px;
+      }
+
+      .grid-wrap {
+        min-height: 400px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="header">
+      <h1 class="title">图片筛选工具</h1>
+      <p class="desc">每页随机显示 20 张不重复图片，支持鼠标框选和点击选中，保存到指定目标文件夹。</p>
+    </section>
+
+    <section class="toolbar">
+      <div class="row">
+        <button id="pickSourceBtn">1. 选择项目根目录（含 images/labels）</button>
+        <button id="pickTargetBtn" class="btn-secondary" disabled>2. 选择保存目标文件夹</button>
+        <button id="loadBtn" disabled>3. 加载图片</button>
+      </div>
+
+      <div class="row">
+        <button id="prevBtn" class="btn-secondary" disabled>上一页</button>
+        <button id="nextBtn" class="btn-secondary" disabled>下一页</button>
+        <button id="clearPageSelectionBtn" class="btn-secondary" disabled>清空本页选中</button>
+        <button id="saveBtn" class="btn-danger" disabled>保存已选图片到目标文件夹</button>
+      </div>
+
+      <div class="row">
+        <input id="nameFilterInput" class="input input-name" type="text" placeholder="文件名包含（可选）" />
+        <input id="minSizeInput" class="input input-size" type="number" min="0" step="1" placeholder="最小KB" />
+        <input id="maxSizeInput" class="input input-size" type="number" min="0" step="1" placeholder="最大KB" />
+        <button id="applyFilterBtn" class="btn-secondary" disabled>应用筛选</button>
+        <button id="resetFilterBtn" class="btn-secondary" disabled>重置筛选</button>
+      </div>
+
+      <div class="row status" id="statusLine">请先选择项目根目录（需包含 images/labels）和目标文件夹。</div>
+      <div class="row status" id="pageLine"></div>
+      <div class="row status" id="savedLine"></div>
+    </section>
+
+    <section class="grid-wrap" id="gridWrap">
+      <div class="selection-box" id="selectionBox"></div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <p class="hint">提示：按住鼠标左键拖拽可框选本页图片；点击图片可单独切换选中状态。快捷键：A 全选本页，C 清空本页，S 保存已选。保存时会同步复制对应标签。</p>
+  </main>
+
+  <script>
+    const PAGE_SIZE = 20;
+    const imageExt = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"]);
+
+    const state = {
+      sourceDirHandle: null,
+      imagesDirHandle: null,
+      labelsDirHandle: null,
+      targetDirHandle: null,
+      allFiles: [],
+      files: [],
+      labelsByName: new Map(),
+      labelsByStem: new Map(),
+      pageIndex: 0,
+      currentPageItems: [],
+      selectedPaths: new Set(),
+      savedCount: 0,
+      filters: {
+        nameKeyword: "",
+        minSizeKb: null,
+        maxSizeKb: null,
+      },
+      drag: {
+        active: false,
+        startX: 0,
+        startY: 0,
+      },
+    };
+
+    const els = {
+      pickSourceBtn: document.getElementById("pickSourceBtn"),
+      pickTargetBtn: document.getElementById("pickTargetBtn"),
+      loadBtn: document.getElementById("loadBtn"),
+      prevBtn: document.getElementById("prevBtn"),
+      nextBtn: document.getElementById("nextBtn"),
+      clearPageSelectionBtn: document.getElementById("clearPageSelectionBtn"),
+      saveBtn: document.getElementById("saveBtn"),
+      nameFilterInput: document.getElementById("nameFilterInput"),
+      minSizeInput: document.getElementById("minSizeInput"),
+      maxSizeInput: document.getElementById("maxSizeInput"),
+      applyFilterBtn: document.getElementById("applyFilterBtn"),
+      resetFilterBtn: document.getElementById("resetFilterBtn"),
+      gridWrap: document.getElementById("gridWrap"),
+      selectionBox: document.getElementById("selectionBox"),
+      grid: document.getElementById("grid"),
+      statusLine: document.getElementById("statusLine"),
+      pageLine: document.getElementById("pageLine"),
+      savedLine: document.getElementById("savedLine"),
+    };
+
+    function setStatus(msg) {
+      els.statusLine.innerHTML = msg;
+    }
+
+    function setSavedCountLine() {
+      els.savedLine.innerHTML = `已筛出并保存图片数量：<strong>${state.savedCount}</strong> 张`;
+    }
+
+    function formatPageInfo() {
+      const total = state.files.length;
+      const totalAll = state.allFiles.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      const currentPage = total === 0 ? 0 : state.pageIndex + 1;
+      const selectedCount = state.selectedPaths.size;
+      return `筛选后 <strong>${total}</strong> 张 / 全部 <strong>${totalAll}</strong> 张 | 第 <strong>${currentPage}</strong>/<strong>${totalPages}</strong> 页 | 已选 <strong>${selectedCount}</strong> 张`;
+    }
+
+    function updateButtons() {
+      const hasSource = !!state.sourceDirHandle;
+      const hasTarget = !!state.targetDirHandle;
+      const hasFiles = state.files.length > 0;
+      const totalPages = Math.max(1, Math.ceil(state.files.length / PAGE_SIZE));
+
+      els.pickTargetBtn.disabled = !hasSource;
+      els.loadBtn.disabled = !(hasSource && hasTarget);
+      els.prevBtn.disabled = !hasFiles || state.pageIndex <= 0;
+      els.nextBtn.disabled = !hasFiles || state.pageIndex >= totalPages - 1;
+      els.clearPageSelectionBtn.disabled = !hasFiles;
+      els.saveBtn.disabled = !hasTarget || state.selectedPaths.size === 0;
+      els.applyFilterBtn.disabled = !hasSource || state.allFiles.length === 0;
+      els.resetFilterBtn.disabled = !hasSource || state.allFiles.length === 0;
+      els.pageLine.innerHTML = hasFiles ? formatPageInfo() : "";
+      setSavedCountLine();
+    }
+
+    function shuffleInPlace(arr) {
+      for (let i = arr.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+    }
+
+    function getFileExt(name) {
+      const idx = name.lastIndexOf(".");
+      return idx >= 0 ? name.slice(idx).toLowerCase() : "";
+    }
+
+    function getFileStem(name) {
+      const idx = name.lastIndexOf(".");
+      return idx >= 0 ? name.slice(0, idx) : name;
+    }
+
+    function normalizeKey(value) {
+      return value.toLowerCase();
+    }
+
+    async function collectImageHandles(dirHandle, basePath = "") {
+      const items = [];
+
+      for await (const [name, handle] of dirHandle.entries()) {
+        const path = basePath ? `${basePath}/${name}` : name;
+
+        if (handle.kind === "directory") {
+          const child = await collectImageHandles(handle, path);
+          items.push(...child);
+        } else if (handle.kind === "file") {
+          if (imageExt.has(getFileExt(name))) {
+            const file = await handle.getFile();
+            items.push({ path, name, handle, sizeBytes: file.size });
+          }
+        }
+      }
+
+      return items;
+    }
+
+    async function collectAllFiles(dirHandle, basePath = "") {
+      const items = [];
+
+      for await (const [name, handle] of dirHandle.entries()) {
+        const path = basePath ? `${basePath}/${name}` : name;
+
+        if (handle.kind === "directory") {
+          const child = await collectAllFiles(handle, path);
+          items.push(...child);
+        } else if (handle.kind === "file") {
+          items.push({ path, name, handle });
+        }
+      }
+
+      return items;
+    }
+
+    function indexLabels(labelFiles) {
+      state.labelsByName = new Map();
+      state.labelsByStem = new Map();
+
+      for (const item of labelFiles) {
+        const nameKey = normalizeKey(item.name);
+        const stemKey = normalizeKey(getFileStem(item.name));
+
+        if (!state.labelsByName.has(nameKey)) {
+          state.labelsByName.set(nameKey, item);
+        }
+
+        if (!state.labelsByStem.has(stemKey)) {
+          state.labelsByStem.set(stemKey, item);
+        }
+      }
+    }
+
+    function findLabelForImage(imageItem) {
+      const nameKey = normalizeKey(imageItem.name);
+      const stemKey = normalizeKey(getFileStem(imageItem.name));
+      return state.labelsByName.get(nameKey) || state.labelsByStem.get(stemKey) || null;
+    }
+
+    function clearGrid() {
+      const imgs = els.grid.querySelectorAll("img[data-url]");
+      imgs.forEach((img) => {
+        const url = img.dataset.url;
+        if (url) URL.revokeObjectURL(url);
+      });
+      els.grid.innerHTML = "";
+    }
+
+    async function renderPage() {
+      clearGrid();
+      const start = state.pageIndex * PAGE_SIZE;
+      const end = Math.min(start + PAGE_SIZE, state.files.length);
+      const pageItems = state.files.slice(start, end);
+      state.currentPageItems = pageItems;
+
+      for (const item of pageItems) {
+        const file = await item.handle.getFile();
+        const url = URL.createObjectURL(file);
+
+        const card = document.createElement("div");
+        card.className = "card";
+        card.dataset.path = item.path;
+
+        if (state.selectedPaths.has(item.path)) {
+          card.classList.add("selected");
+        }
+
+        const img = document.createElement("img");
+        img.className = "thumb";
+        img.loading = "lazy";
+        img.alt = item.name;
+        img.src = url;
+        img.dataset.url = url;
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = item.path;
+
+        card.appendChild(img);
+        card.appendChild(meta);
+
+        card.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          toggleSelected(card.dataset.path, card);
+        });
+
+        els.grid.appendChild(card);
+      }
+
+      if (pageItems.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "status";
+        empty.textContent = "当前页无图片。";
+        els.grid.appendChild(empty);
+      }
+
+      updateButtons();
+    }
+
+    function parseNonNegativeNumber(value) {
+      if (value === "" || value == null) return null;
+      const n = Number(value);
+      if (!Number.isFinite(n) || n < 0) return null;
+      return n;
+    }
+
+    function applyFilters(showStatus = true) {
+      const keyword = state.filters.nameKeyword.trim().toLowerCase();
+      const minSizeBytes = state.filters.minSizeKb == null ? null : state.filters.minSizeKb * 1024;
+      const maxSizeBytes = state.filters.maxSizeKb == null ? null : state.filters.maxSizeKb * 1024;
+
+      state.files = state.allFiles.filter((item) => {
+        if (keyword && !item.name.toLowerCase().includes(keyword)) return false;
+        if (minSizeBytes != null && item.sizeBytes < minSizeBytes) return false;
+        if (maxSizeBytes != null && item.sizeBytes > maxSizeBytes) return false;
+        return true;
+      });
+
+      state.pageIndex = 0;
+
+      if (showStatus) {
+        setStatus(`筛选完成：当前 <strong>${state.files.length}</strong> 张，全部 <strong>${state.allFiles.length}</strong> 张。`);
+      }
+    }
+
+    async function applyFilterFromInputs() {
+      const minSizeKb = parseNonNegativeNumber(els.minSizeInput.value);
+      const maxSizeKb = parseNonNegativeNumber(els.maxSizeInput.value);
+
+      if (minSizeKb != null && maxSizeKb != null && minSizeKb > maxSizeKb) {
+        setStatus("筛选失败：最小KB不能大于最大KB。请修改后重试。");
+        return;
+      }
+
+      state.filters.nameKeyword = els.nameFilterInput.value || "";
+      state.filters.minSizeKb = minSizeKb;
+      state.filters.maxSizeKb = maxSizeKb;
+
+      applyFilters(true);
+      await renderPage();
+    }
+
+    async function resetFilters() {
+      state.filters.nameKeyword = "";
+      state.filters.minSizeKb = null;
+      state.filters.maxSizeKb = null;
+      els.nameFilterInput.value = "";
+      els.minSizeInput.value = "";
+      els.maxSizeInput.value = "";
+
+      applyFilters(true);
+      await renderPage();
+    }
+
+    function selectAllCurrentPage() {
+      const cards = els.grid.querySelectorAll(".card");
+      cards.forEach((card) => {
+        const path = card.dataset.path;
+        if (path) {
+          state.selectedPaths.add(path);
+          card.classList.add("selected");
+        }
+      });
+      updateButtons();
+    }
+
+    function isInputFocused() {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = el.tagName.toLowerCase();
+      return tag === "input" || tag === "textarea" || el.isContentEditable;
+    }
+
+    function toggleSelected(path, cardElement) {
+      if (!path) return;
+
+      if (state.selectedPaths.has(path)) {
+        state.selectedPaths.delete(path);
+        if (cardElement) cardElement.classList.remove("selected");
+      } else {
+        state.selectedPaths.add(path);
+        if (cardElement) cardElement.classList.add("selected");
+      }
+
+      updateButtons();
+    }
+
+    function selectByRect(rect) {
+      const cards = els.grid.querySelectorAll(".card");
+      cards.forEach((card) => {
+        const r = card.getBoundingClientRect();
+        const overlap = !(rect.right < r.left || rect.left > r.right || rect.bottom < r.top || rect.top > r.bottom);
+
+        if (overlap) {
+          const path = card.dataset.path;
+          if (path && !state.selectedPaths.has(path)) {
+            state.selectedPaths.add(path);
+            card.classList.add("selected");
+          }
+        }
+      });
+      updateButtons();
+    }
+
+    function getSelectionRect(x1, y1, x2, y2) {
+      return {
+        left: Math.min(x1, x2),
+        top: Math.min(y1, y2),
+        right: Math.max(x1, x2),
+        bottom: Math.max(y1, y2),
+      };
+    }
+
+    function updateSelectionBox(rect) {
+      const wrapRect = els.gridWrap.getBoundingClientRect();
+      els.selectionBox.style.display = "block";
+      els.selectionBox.style.left = `${rect.left - wrapRect.left + els.gridWrap.scrollLeft}px`;
+      els.selectionBox.style.top = `${rect.top - wrapRect.top + els.gridWrap.scrollTop}px`;
+      els.selectionBox.style.width = `${Math.max(0, rect.right - rect.left)}px`;
+      els.selectionBox.style.height = `${Math.max(0, rect.bottom - rect.top)}px`;
+    }
+
+    function hideSelectionBox() {
+      els.selectionBox.style.display = "none";
+      els.selectionBox.style.width = "0";
+      els.selectionBox.style.height = "0";
+    }
+
+    async function pickSourceDir() {
+      try {
+        const pickedRoot = await window.showDirectoryPicker({ id: "image-source-folder" });
+        const imagesDir = await pickedRoot.getDirectoryHandle("images");
+        const labelsDir = await pickedRoot.getDirectoryHandle("labels");
+        state.sourceDirHandle = pickedRoot;
+        state.imagesDirHandle = imagesDir;
+        state.labelsDirHandle = labelsDir;
+        setStatus(`已选择项目目录：<strong>${state.sourceDirHandle.name}</strong>（已识别 images 与 labels）`);
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        state.sourceDirHandle = null;
+        state.imagesDirHandle = null;
+        state.labelsDirHandle = null;
+        setStatus(`选择项目目录失败：请确认目录下包含 images 和 labels 文件夹。${err.message}`);
+      } finally {
+        updateButtons();
+      }
+    }
+
+    async function pickTargetDir() {
+      try {
+        state.targetDirHandle = await window.showDirectoryPicker({ id: "image-target-folder" });
+        setStatus(`已选择目标文件夹：<strong>${state.targetDirHandle.name}</strong>`);
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        setStatus(`选择目标文件夹失败：${err.message}`);
+      } finally {
+        updateButtons();
+      }
+    }
+
+    async function loadImages() {
+      if (!state.sourceDirHandle || !state.imagesDirHandle || !state.labelsDirHandle || !state.targetDirHandle) {
+        setStatus("请先选择项目目录（含 images/labels）和目标文件夹。");
+        return;
+      }
+
+      setStatus("正在扫描 images 与 labels，请稍候...");
+      clearGrid();
+      state.selectedPaths.clear();
+      state.allFiles = [];
+      state.files = [];
+      state.savedCount = 0;
+      state.pageIndex = 0;
+      state.currentPageItems = [];
+
+      try {
+        const files = await collectImageHandles(state.imagesDirHandle);
+        const labelFiles = await collectAllFiles(state.labelsDirHandle);
+        indexLabels(labelFiles);
+
+        if (files.length === 0) {
+          state.files = [];
+          setStatus("images 文件夹未找到可用图片（支持 jpg/jpeg/png/webp/gif/bmp）。");
+          updateButtons();
+          return;
+        }
+
+        shuffleInPlace(files);
+        state.allFiles = files;
+
+        applyFilters(false);
+
+        setStatus(`加载完成：images <strong>${files.length}</strong> 张，labels <strong>${labelFiles.length}</strong> 个标签文件，已随机排序。`);
+        await renderPage();
+      } catch (err) {
+        setStatus(`加载失败：${err.message}`);
+      } finally {
+        updateButtons();
+      }
+    }
+
+    async function saveSelected() {
+      if (!state.targetDirHandle) {
+        setStatus("请先选择目标文件夹。");
+        return;
+      }
+
+      if (state.selectedPaths.size === 0) {
+        setStatus("当前没有选中任何图片。");
+        return;
+      }
+
+      const selected = state.allFiles.filter((x) => state.selectedPaths.has(x.path));
+      if (selected.length === 0) {
+        setStatus("没有找到可保存的选中图片。请先重新加载后再试。");
+        return;
+      }
+
+      let success = 0;
+      let skipped = 0;
+      let labelSuccess = 0;
+      let labelSkipped = 0;
+      let labelMissing = 0;
+      let failed = 0;
+
+      try {
+        const imagesSavedDir = await state.targetDirHandle.getDirectoryHandle("images_saved", { create: true });
+        const labelsSavedDir = await state.targetDirHandle.getDirectoryHandle("labels_saved", { create: true });
+
+        setStatus(`正在保存 ${selected.length} 张图片，请稍候...`);
+
+        for (const item of selected) {
+          try {
+            const imageExists = await fileExists(imagesSavedDir, item.name);
+            if (imageExists) {
+              skipped += 1;
+              continue;
+            }
+
+            const file = await item.handle.getFile();
+            const writableHandle = await imagesSavedDir.getFileHandle(item.name, { create: true });
+            const writable = await writableHandle.createWritable();
+            await writable.write(file);
+            await writable.close();
+            success += 1;
+
+            const labelItem = findLabelForImage(item);
+            if (labelItem) {
+              const labelExists = await fileExists(labelsSavedDir, labelItem.name);
+              if (labelExists) {
+                labelSkipped += 1;
+                continue;
+              }
+
+              const labelFile = await labelItem.handle.getFile();
+              const labelHandle = await labelsSavedDir.getFileHandle(labelItem.name, { create: true });
+              const labelWritable = await labelHandle.createWritable();
+              await labelWritable.write(labelFile);
+              await labelWritable.close();
+              labelSuccess += 1;
+            } else {
+              labelMissing += 1;
+            }
+          } catch (err) {
+            failed += 1;
+          }
+        }
+
+        state.savedCount += success;
+
+        setStatus(`保存完成：图片成功 <strong>${success}</strong> 张，图片已存在跳过 <strong>${skipped}</strong> 张，图片失败 <strong>${failed}</strong> 张，标签成功 <strong>${labelSuccess}</strong> 个，标签已存在跳过 <strong>${labelSkipped}</strong> 个，缺失标签 <strong>${labelMissing}</strong> 个。`);
+      } catch (err) {
+        setStatus(`保存失败：${err.message}`);
+      }
+
+      updateButtons();
+    }
+
+    async function fileExists(dirHandle, fileName) {
+      try {
+        await dirHandle.getFileHandle(fileName);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function bindEvents() {
+      els.pickSourceBtn.addEventListener("click", pickSourceDir);
+      els.pickTargetBtn.addEventListener("click", pickTargetDir);
+      els.loadBtn.addEventListener("click", loadImages);
+
+      els.prevBtn.addEventListener("click", async () => {
+        if (state.pageIndex <= 0) return;
+        state.pageIndex -= 1;
+        await renderPage();
+      });
+
+      els.nextBtn.addEventListener("click", async () => {
+        const totalPages = Math.max(1, Math.ceil(state.files.length / PAGE_SIZE));
+        if (state.pageIndex >= totalPages - 1) return;
+        state.pageIndex += 1;
+        await renderPage();
+      });
+
+      els.clearPageSelectionBtn.addEventListener("click", () => {
+        const cards = els.grid.querySelectorAll(".card.selected");
+        cards.forEach((card) => {
+          const path = card.dataset.path;
+          if (path) {
+            state.selectedPaths.delete(path);
+            card.classList.remove("selected");
+          }
+        });
+        updateButtons();
+      });
+
+      els.saveBtn.addEventListener("click", saveSelected);
+      els.applyFilterBtn.addEventListener("click", applyFilterFromInputs);
+      els.resetFilterBtn.addEventListener("click", resetFilters);
+
+      els.nameFilterInput.addEventListener("keydown", async (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          await applyFilterFromInputs();
+        }
+      });
+
+      els.minSizeInput.addEventListener("keydown", async (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          await applyFilterFromInputs();
+        }
+      });
+
+      els.maxSizeInput.addEventListener("keydown", async (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          await applyFilterFromInputs();
+        }
+      });
+
+      els.gridWrap.addEventListener("mousedown", (ev) => {
+        if (ev.button !== 0) return;
+        const targetCard = ev.target.closest(".card");
+        if (targetCard) return;
+
+        state.drag.active = true;
+        state.drag.startX = ev.clientX;
+        state.drag.startY = ev.clientY;
+
+        const rect = getSelectionRect(ev.clientX, ev.clientY, ev.clientX, ev.clientY);
+        updateSelectionBox(rect);
+      });
+
+      window.addEventListener("mousemove", (ev) => {
+        if (!state.drag.active) return;
+        const rect = getSelectionRect(state.drag.startX, state.drag.startY, ev.clientX, ev.clientY);
+        updateSelectionBox(rect);
+      });
+
+      window.addEventListener("mouseup", (ev) => {
+        if (!state.drag.active) return;
+
+        const rect = getSelectionRect(state.drag.startX, state.drag.startY, ev.clientX, ev.clientY);
+        const width = rect.right - rect.left;
+        const height = rect.bottom - rect.top;
+
+        if (width > 4 && height > 4) {
+          selectByRect(rect);
+        }
+
+        state.drag.active = false;
+        hideSelectionBox();
+      });
+
+      window.addEventListener("keydown", async (ev) => {
+        if (isInputFocused()) return;
+
+        const key = ev.key.toLowerCase();
+        if (key === "a") {
+          ev.preventDefault();
+          selectAllCurrentPage();
+          return;
+        }
+
+        if (key === "c") {
+          ev.preventDefault();
+          els.clearPageSelectionBtn.click();
+          return;
+        }
+
+        if (key === "s") {
+          ev.preventDefault();
+          await saveSelected();
+        }
+      });
+    }
+
+    function ensureApiSupport() {
+      if (!window.showDirectoryPicker) {
+        setStatus("当前浏览器不支持文件夹读写 API。请使用较新版本的 Chrome/Edge。\n");
+        els.pickSourceBtn.disabled = true;
+        els.pickTargetBtn.disabled = true;
+        els.loadBtn.disabled = true;
+      }
+    }
+
+    bindEvents();
+    ensureApiSupport();
+    updateButtons();
+  </script>
+</body>
+</html>
